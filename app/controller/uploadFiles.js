@@ -3,7 +3,7 @@
  * @Date: 2021-1-23 
  * @Description local 本地
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-12 03:39:05
+ * @Last Modified time: 2022-01-12 04:09:27
  */
 const Controller = require('egg').Controller;
 const path = require('path')
@@ -109,6 +109,34 @@ class UserController extends Controller {
                 }
             };
         }
+    }
+    async listImages(){
+        const {
+            ctx,
+            app
+        } = this;
+        let service=ctx.service[SERVICE_NAME];
+        let listURLImages=false;
+        try {
+            listURLImages = await service.listUrlImg("upload/images");
+        } catch (error) {
+            debugger;
+            ctx.body= {
+                status:"error",
+                message: error,
+                data: error,
+            };
+        }
+        if(listURLImages && listURLImages.length>0){
+            // 设置响应内容和响应状态码
+            console.log(listURLImages);
+            ctx.body= {
+                data: {
+                    listURLImages,
+                }
+            };
+        }
+    
     }
 }
 

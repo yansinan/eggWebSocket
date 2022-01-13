@@ -2,7 +2,7 @@
  * @Author: dr 
  * @Date: 2021-01-26 
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-12 03:53:08
+ * @Last Modified time: 2022-01-12 05:37:33
  */
 
 'use strict';
@@ -94,7 +94,7 @@ class ServicePlugin extends Service {
                 console.info("field: " + part[0]);
                 console.info("value: " + part[1]);
             } else if (part.filename) {
-                console.info("uploadFiles.service=>uploading fileInfo from part: " , part);
+                // console.info("uploadFiles.service=>uploading fileInfo from part: " , part);
                 //// 在upload/images下，按控制器分文件夹
                 //options.subdirMod=parts.field.nameMod?parts.field.nameMod:'';
                 ////控制器文件夹下是否按id分文件夹
@@ -220,14 +220,15 @@ class ServicePlugin extends Service {
         return res;
     }
 
-    // 遍历文件
-    listUrlImg(){
+    // 遍历文件,inPath相对于app/public
+    listUrlImg(inPath){
         const {
             ctx,
             app
-        } = this;            
+        } = this;
+        let that=this;
         //存放路径
-        const root = (process.cwd() + '/app/public/upload/images');
+        const root = this.joinPublic(inPath) || this.publicDir;
 
         let listFilePathTree=[];
         listFilePathTree=getListFile(root,listFilePathTree);
@@ -239,15 +240,15 @@ class ServicePlugin extends Service {
                 if(stats.isDirectory()){
                     getListFile(fullpath,list);
                 }else{
-                    let urlRoot=`${app.config.static.prefix}/upload/images`;//${app.config.server_path}
-                    list.push(fullpath.replace(root,urlRoot));
+                    // let urlRoot=path.join(app.config.static.prefix,inPath);//${app.config.server_path}
+                    list.push(fullpath.replace(that.publicDir,app.config.static.prefix));
+                    // list.push(path.join(app.config.static.prefix,inPath))
                 }
             });
             return list;
         }
         return listFilePathTree;
     }
-
     //缓存json数据
     async cacheJSON(pathFile,objCallBack,isLocalFirst=true,isUpdateAfter=true){
         const {
