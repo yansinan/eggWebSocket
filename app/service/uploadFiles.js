@@ -2,7 +2,7 @@
  * @Author: dr 
  * @Date: 2021-01-26 
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-12 05:37:33
+ * @Last Modified time: 2022-01-13 19:33:56
  */
 
 'use strict';
@@ -149,12 +149,21 @@ class ServicePlugin extends Service {
         // 设置响应内容和响应状态码
         return res
     }
+    async symLink(pathSrc,pathNew){
+        try{
+            if (fs.existsSync(pathNew)) fs.unlinkSync(pathNew);
+            fs.symlinkSync(pathSrc,pathNew);
+            return pathNew;
+        }catch(e){
+            return false;
+        }
+    }
     async mv(oldPath,newPath){
         const console=this.logger;
         try{
             if(this.existsSyncFolder(oldPath) && this.existsSyncFolder(newPath)){
                 fs.renameSync(oldPath, newPath);
-                return true;
+                return newPath;
             }                
         }catch(e){
             throw e;
@@ -170,6 +179,7 @@ class ServicePlugin extends Service {
         const writeStream = this.existsSyncFolder(newPath) && fs.createWriteStream(newPath);
         try{
             if(readStream && writeStream)readStream.pipe(writeStream);
+            return newPath;
         }catch(e){
             throw new Error("复制文件出错"+(readStream?"true":"false")+" , "+(writeStream?"true":"false"));
             debugger;
@@ -354,6 +364,8 @@ class ServicePlugin extends Service {
     //    if(fs.existsSync(pathFile))return path.join(app.config.static.prefix,urlFile)//`${app.config.static}/${uploadForder}/${nameServerFile}`;
     //    else return false;
     //}
+    // 根据绝对路径path生成url
+    pathToURL(inPath){ return path.join(this.app.config.static.prefix,inPath.replace(this.publicDir,""));}
     joinPublic(...params){return path.join(this.publicDir,...params)}
     get publicDir(){return (process.cwd() + '/app/public');}
     get uploadDir(){return (process.cwd() + '/app/public/upload');}
