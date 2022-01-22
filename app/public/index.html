@@ -18,9 +18,8 @@
     <script src="https://cdn.bootcdn.net/ajax/libs/popper.js/2.6.0/umd/popper.min.js"></script>
     <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.0.2/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.0.2/js/bootstrap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.4.0/dist/lazyload.min.js"></script>
-    <script src="/static/websocket.js"></script>
-    <script src="/static/camera.js"></script>
+    <!-- <script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.4.0/dist/lazyload.min.js"></script> -->
+    <script type="module" src="/static/camera.js"></script>
 
     <script>
         window.lazyLoadOptions = {
@@ -35,175 +34,134 @@
     </script>
     <style>
         img { object-fit: contain; }
+        .carousel-item img{
+            max-height:480px;
+        }
+        .rotate-hor-center {
+            -webkit-animation: rotate-hor-center 0.5s cubic-bezier(0.455, 0.030, 0.515, 0.955) both;
+                    animation: rotate-hor-center 0.5s cubic-bezier(0.455, 0.030, 0.515, 0.955) both;
+        }
+        @keyframes rotate-hor-center {
+            0% {
+                -webkit-transform: rotateX(0);
+                        transform: rotateX(0);
+            }
+            50% {
+                -webkit-transform: rotateX(-180);
+                        transform: rotateX(-180);
+                background-color:cornflowerblue;
+            }
+            100% {
+                -webkit-transform: rotateX(-360deg);
+                        transform: rotateX(-360deg);
+            }
+        }
+
     </style>
     </head>
-    <body class="flex">
-        <nav class="navbar sticky-top navbar-light bg-light">
-            <div class="container-fluid">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 flex-row flex-fill justify-content-start flex-nowrap">
-                    <div id="$miscTime"  class="nav-item me-2"></div>                
-                    <div id="$pmIsSleep" class="nav-item me-2">null</div>
-                    <div id="$simStatus" class="nav-item me-2">noSim</div>
-                </ul>
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 flex-row flex-fill justify-content-end flex-nowrap">
-                    <li  id="$netState" class="nav-item ms-2">LOST</li>
-                    <li id="$netRSSI"  class="nav-item ms-2">0%</li>
-                </ul>
-            </div>
-        </nav>
-        <div id="carouselExampleDark" class="carousel slide carousel-fade" data-bs-ride="carousel">
-            <!--
-            <div class="carousel-indicators">
-                <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
-                <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="1" aria-label="Slide 2"></button>
-                <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="2" aria-label="Slide 3"></button>
-            </div>
-            -->
-            <div id="$carouselInner" class="carousel-inner">
-                <div class="carousel-item bg-secondary active" data-bs-interval="30000">
-                    <img id="$imgLatest" src="/static/upload/images/861714054575588/imgLatest.jpg" class="lazy d-block w-100" alt="...">
-                    <div class="carousel-caption d-md-block">
-                        <h5>最后时刻</h5>
+        <template id="templateCamera">
+            <div class="card">
+                <div class="card-header">
+                    <div class="w-100 d-flex justify-content-between">
+                        <ul class="navbar-nav mb-2 mb-lg-0 flex-row flex-fill justify-content-start flex-nowrap">
+                            <div class="miscTime nav-item me-2"></div>                
+                            <div class="pmIsSleep nav-item me-2">null</div>
+                            <div class="simStatus nav-item me-2">noSim</div>
+                        </ul>
+                        <ul class="navbar-nav mb-2 mb-lg-0 flex-row flex-fill justify-content-end flex-nowrap">
+                            <li class="netState nav-item ms-2">LOST</li>
+                            <li class="netRSSI nav-item ms-2">0%</li>
+                        </ul>
+                    </div>
+                    <!-- 同步开关-->
+                    <div class="w-100">
+                        <ul class="pmdBattery navbar-nav me-auto mb-2 mb-lg-0 flex-row flex-fill justify-content-end flex-nowrap">
+                            <div class="pmdChargerStatus nav-item me-2">null</div>
+                            <div class="pmdChargeState nav-item me-2">noSim</div>
+                            <div class="pmdBattLevel nav-item me-2">0%</div>                
+                            <div class="pmdBattVolt nav-item me-2">0</div>                
+                        </ul>
                     </div>
                 </div>
-            </div>
-            <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleDark" data-bs-slide="prev">
-                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Previous</span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleDark" data-bs-slide="next">
-                <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Next</span>
-            </button>
-        </div>
-        
-        <div id="$bsToast" class="toast align-items-center text-white bg-primary border-0 bottom-0 start-0" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body">
-                Hello, refresh latest.
+                <!--画面-->
+                <div class="carousel slide carousel-fade" data-bs-ride="carousel">
+                    <!--
+                    <div class="carousel-indicators">
+                        <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1"></button>
+                        <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="1" aria-label="Slide 2"></button>
+                        <button type="button" data-bs-target="#carouselExampleDark" data-bs-slide-to="2" aria-label="Slide 3"></button>
+                    </div>
+                    -->
+                    <div class="carousel-inner">
+                        <div class="carousel-item bg-secondary active" data-bs-interval="30000">
+                            <img src="" class="imgLatest lazy d-block w-100" alt="...">
+                            <div class="carousel-caption d-md-block">
+                                <h5>最后时刻</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleDark" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleDark" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
                 </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                <div class="card-body">
+                    <div class="d-flex justify-content-around mt-3">
+                        <!-- <button type="button" class="btn btn-primary" onclick="camera.remoteCapture('cameraCapture')">Capture Ftp!</button> -->
+                        <button type="button" class="btn btn-primary" data-command-remote='cameraWS'>Capture Websocket!</button>
+                        <button type="button" class="btn btn-primary" data-command-remote='cameraHTTP'>Capture HTTP!</button>
+                        <button type="button" class="btn btn-primary" data-command-remote='displayImage'>Display Image!</button>
+
+                    </div>
+                </div>
+                <!-- 同步开关-->
+                <div class="card-footer d-flex justify-content-between">
+                    <div>
+                        <input class="switchSync form-check-input" type="checkbox">
+                        <label class="form-check-label">Sync Status</label>
+                    </div>
+                    <span class="">xxxxxxx</span>
+                </div>
+            </div>
+        </template>
+    <body class="flex">
+        <div id="$groupCard" class="card-group">
+
+        </div>
+
+
+        <script type="module">
+            import {$Camera,Camera} from './camera.js';
+            //window.dictCameras=Camera.dictCameras;
+            Camera.initWebsocket("ws://wx.z-core.cn:4000");
+            Camera.addEventListener("CAMERA_CREATE",(e)=>{
+                let camera=e.detail.camera;
+                const $camera=new $Camera(camera);
+                $camera.addEventListener('CAMERA_IMAGE_CHANGE', (e)=>{
+                    window.lazyLoadInstance.update();
+                })
+                $camera.addEventListener('CAMERA_NOTICE', (e)=>{
+                    let msg=e.detail
+                    let bsToast = bootstrap.Toast.getOrCreateInstance(window.$bsToast)
+                    $bsToast.querySelector(".toast-body").innerHTML=msg;
+                    bsToast.show();
+                })
+            })
+        </script>
+        <div class="toast-container position-absolute p-3 bottom-0 start-0" id="toastPlacement">
+            <div id="$bsToast" class="toast align-items-center text-white bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">
+                    Hello, refresh latest.
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
             </div>
         </div>
-        <button type="button" class="btn btn-primary" onclick="remoteCapture('cameraCapture')">Capture Ftp!</button>
-        <button type="button" class="btn btn-primary" onclick="remoteCapture('cameraWS')">Capture Websocket!</button>
-        <button type="button" class="btn btn-primary" onclick="remoteCapture('cameraHTTP')">Capture HTTP!</button>
-        <button type="button" class="btn btn-primary" onclick="remoteStatus()">Get Status</button>
-        <div class="mb-3">
-        <form id="upload-form" action="/u" method="post" enctype="multipart/form-data" >
-            <input class="form-control form-control-sm" id="upload" name="upload" type="file">
-            <input type="submit" value="Upload" />
-        </form>
-        </div>
-        <script>
-            let strPath="http://wx.z-core.cn:21110/static/upload/images/861714054575588/";
-            function convertDateFromString(dateString) { 
-                if (dateString) { 
-                    var arr1 = dateString.split(" "); 
-                    var sdate = arr1[0].split('-'); 
-                    var date = new Date(sdate[0], sdate[1]-1, sdate[2],arr1[1]); 
-                    return date;
-                } 
-            }
-            fetch(strPath).then(response => {
-                    return response.text();
-            }).then(res => {
-                // 在这个then里面我们能拿到最终的数据
-                let parser=new DOMParser();
-                let xml=parser.parseFromString(res,"text/xml");
-                let listA=xml.getElementsByTagName("a");
-                let listObj=[];
-                Array.from(listA).forEach(v=>{
-                    const listTime=v.innerHTML.split("_");
-                    //最后一张图缺少时间信息
-                    if(listTime.length==1)return false;
-                    let obj={
-                        src:strPath+v.getAttribute("href"),
-                        strDate:listTime[0],
-                        strTime:listTime[1].replace(/-/g,":").replace(".jpg",""),
-                    }
-                    obj.date=new Date(obj.strDate+" "+ obj.strTime);//convertDateFromString(obj.strDate+" "+ obj.strTime)
-                    listObj.push(obj);
-                    return obj;
-                })
-                listObj.sort((a,b)=>(b.date.getTime() - a.date.getTime()))
-                listObj.forEach(v=>{
-                    if(!v)return;
-                    const str=`\
-                        <div class="carousel-item bg-secondary" data-bs-interval="1000">\
-                            <img src="${v.src}" class="lazy d-block w-100" alt="..." style="height:calc(240 * 100vw / 320 )">\
-                            <div class="carousel-caption d-md-block">\
-                                <h5>${v.strTime}</h5>\
-                            </div>\
-                        </div>`
-                    window.$carouselInner.appendChild(document.createRange().createContextualFragment(str));
-                })
-            })
-            let bsCarouse=bootstrap.Carousel.getOrCreateInstance(window.carouselExampleDark);
-            //window.carouselExampleDark.addEventListener('slide.bs.carousel', function () {
-            //    window.lazyLoadInstance.update();
-            //})
-            let bsToast = bootstrap.Toast.getOrCreateInstance(window.$bsToast)
-
-            window.$imgLatest.addEventListener("load",(e)=>{
-                bsCarouse.to(0);
-            })
-            window.addEventListener("CAMER_UPLOADED",(e)=>{
-                bsToast.show();
-                window.$imgLatest.src=strPath+"imgLatest.jpg?"+Math.random();
-            })
-            window.addEventListener("CAMERA_IMAGE",(e)=>{
-                bsToast.show();
-                window.$imgLatest.src=URL.createObjectURL(e.detail);
-            })
-            window.addEventListener("CAMERA_REFRESH_STATUS",(e)=>{
-                window.$netState.innerHTML=camera.net.state == "REGISTERED" ? "REG" : "LOST";
-                window.$netRSSI.innerHTML=camera.net.rssi && parseInt(camera.net.rssi) + "%";
-                window.$pmIsSleep.innerHTML=camera.pm.isSleep ? "sleeping" : "working";
-                window.$simStatus.innerHTML=camera.sim.status ? "sim" : "noSim";
-                window.$miscTime.innerHTML=camera.misc.time;
-                console.log("e:UPDATE_STATUS",e,camera);
-            })
-            //发送拍照命令
-            function remoteCapture(inStrCommand = "cameraCapture"){
-                const data={
-                    id:"web",
-                    type:"command",
-                    target:"camera",
-                    time:Date.now(),
-                    data:{
-                        command:inStrCommand,
-                        params:"",
-                        msg:{},
-                    }
-                }
-                ws.send(JSON.stringify(data));
-            }
-            //获取设备状态
-            function remoteStatus(){
-                const data={
-                    id:"web",
-                    type:"command",
-                    target:"camera",
-                    time:Date.now(),
-                    data:{
-                        command:"updateStatus",
-                        params:"",
-                        msg:{},
-                    }
-                }
-                ws.send(JSON.stringify(data));
-                setTimeout(remoteStatus,10000)
-            }
-            window.addEventListener("WEBSOCKET_CONNECTED",(e)=>{
-                //remoteStatus();
-            })
-            function eUpload(e){
-                let t=e;
-                debugger
-            }
-        </script>
-        <!-- <img class="lazy" data-src="/static/yansinan/861714054575588/imgLatest.jpg" />  -->
-        <script async src="https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.5.0/dist/lazyload.min.js"></script>
+        <script src="https://cdn.bootcdn.net/ajax/libs/vanilla-lazyload/17.3.1/lazyload.min.js"></script>
     </body>
 </html>
