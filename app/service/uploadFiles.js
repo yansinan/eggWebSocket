@@ -2,7 +2,7 @@
  * @Author: dr 
  * @Date: 2021-01-26 
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-13 19:33:56
+ * @Last Modified time: 2022-01-22 08:12:07
  */
 
 'use strict';
@@ -243,6 +243,7 @@ class ServicePlugin extends Service {
         let listFilePathTree=[];
         listFilePathTree=getListFile(root,listFilePathTree);
         function getListFile(dir,list){
+            if(!that.existsSyncFolder(dir,true))return list;
             var arr = fs.readdirSync(dir);
             arr.forEach(function(item){
                 var fullpath = path.join(dir,item);
@@ -334,13 +335,13 @@ class ServicePlugin extends Service {
         return res;  
     }
     // 检查文件，无论是否存在都创建文件夹
-    existsSyncFolder(pathFile){
+    existsSyncFolder(inPath,isFolderPath=false){
         const console=this.logger;
-        let folder=path.dirname(pathFile);
+        let folder=isFolderPath ? inPath: path.dirname(inPath);
         if (!fs.existsSync(folder)) {
             fs.mkdirSync(folder,{recursive: true});
         }
-        if(fs.existsSync(folder))return pathFile
+        if(fs.existsSync(folder))return inPath
         else return false;
     }
     existsSync(pathFile){

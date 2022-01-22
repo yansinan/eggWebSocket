@@ -3,7 +3,7 @@
  * @Date: 2021-1-23 
  * @Description local 本地
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-12 04:09:27
+ * @Last Modified time: 2022-01-22 08:19:00
  */
 const Controller = require('egg').Controller;
 const path = require('path')
@@ -68,13 +68,31 @@ class UserController extends Controller {
             };
         }
     }
+    // 保存照片文件：最新和按日期分类存放
+    classifyPhoto(pathSrcFile,id,strDateTime){
+        let urlDate,urlLatest;
+        const { ctx, app } = this;
+        const service=ctx.service[SERVICE_NAME];
+        const pathLatestFile=path.join(service.uploadDir,"/images/",id,"/imgLatest.jpg");
+        if(strDateTime){
+            const date=strDateTime.split("_")[0];
+            const time=strDateTime.split("_")[1].split(".")[0];
+            const pathClassifiedFile=path.join(service.uploadDir,"/images/",id,date,strDateTime+".jpg")
+            urlDate=service.mv(pathSrcFile,pathClassifiedFile);
+            urlDate=urlDate && service.pathToURL(pathClassifiedFile)
+            // 软连接imgLatest.jpg
+            urlLatest=service.symLink(pathClassifiedFile,pathLatestFile);
+            urlLatest = urlLatest && service.pathToURL(pathLatestFile)
+        }else{
+            urlLatest=service.mv(pathSrcFile,pathLatestFile);
+            urlLatest = urlLatest && service.pathToURL(pathLatestFile);            
+        }
+        return {urlLatest,urlDate}
+    }
     // 摄像头上传文件，并归类整理；$imei/$date/$date_$time.jpg   $imei/imageLatest.jpg
     async savePhoto() {
-        const {
-            ctx,
-            app
-        } = this;
-        let service=ctx.service[SERVICE_NAME];
+        const { ctx, app } = this;
+        const service=ctx.service[SERVICE_NAME];
         let res=false;
         try {
             res = await service.create();
@@ -87,26 +105,18 @@ class UserController extends Controller {
             };
         }
         // 读imei
+        let resURL={}
         if(res && res.fields && res.listInfoImage){
-            let date,time,urlDate,urlLatest;
             res.listInfoImage.forEach(v=>{
-                if(res.fields.time){
-                    date=res.fields.time.split("_")[0];
-                    time=res.fields.time.split("_")[1].split(".")[0];
-                    urlDate=service.cp(v.pathServer,path.join(service.uploadDir,"/images/",res.fields.imei,date,res.fields.time+".jpg"));
-                    urlDate=urlDate && service.joinPublic("upload","/images/",res.fields.imei,date,res.fields.time+".jpg")
-                }
-                let pathDest=path.join(service.uploadDir,"/images/",res.fields.imei,"/imgLatest.jpg");
-                urlLatest=service.mv(v.pathServer,pathDest);
-                urlLatest = urlLatest && service.joinPublic("upload","/images/",res.fields.imei,"/imgLatest.jpg")
+                let id=res.fields.imei;
+                let strDateTime=res.fields.time;
+                let pathSrcFile=v.pathServer;
+                resURL=this.classifyPhoto(pathSrcFile,id,strDateTime);
+                console.log("savePhoto.uploadFiles.controller:resURL:",resURL);
             })
             // 设置响应内容和响应状态码
-            console.log(urlLatest,urlDate);
             ctx.body= {
-                data: {
-                    urlLatest,
-                    urlDate,
-                }
+                data: resURL
             };
         }
     }
@@ -117,8 +127,9 @@ class UserController extends Controller {
         } = this;
         let service=ctx.service[SERVICE_NAME];
         let listURLImages=false;
+        let folder=path.join("upload/images",this.ctx.params.folder || "")
         try {
-            listURLImages = await service.listUrlImg("upload/images");
+            listURLImages = await service.listUrlImg(folder);
         } catch (error) {
             debugger;
             ctx.body= {
@@ -131,9 +142,19 @@ class UserController extends Controller {
             // 设置响应内容和响应状态码
             console.log(listURLImages);
             ctx.body= {
+                status:200,
                 data: {
                     listURLImages,
-                }
+                },
+                msg:"",
+            };
+        }else{
+            ctx.body= {
+                status:404,
+                data: {
+                    listURLImages,
+                },
+                msg:"此设备尚未上传任何文件"
             };
         }
     
