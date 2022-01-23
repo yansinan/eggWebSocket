@@ -83,7 +83,7 @@ export class Camera extends EventTarget{
     }
 
     id;
-    isSyncStatus=false;//启用定时刷新状态
+    #isSyncStatus=false;//启用定时刷新状态
     #hasReplied=false; //请求是否返回结果
     timeCheck=10000;
     timerStatus=false;
@@ -118,7 +118,7 @@ export class Camera extends EventTarget{
         Camera.addEventListener("WEBSOCKET_DISCONNECT",eClosed)
 
         this.addEventListener("CAMERA_MESSAGE",eMessageSent); //收到任何msg
-        this.addEventListener("PING",(e)=>{
+        this.addEventListener("PONG",(e)=>{
             this.status=e.detail.data;
         }); //收到任何msg
         //this.addEventListener("WEBSOCKET_SERVER_SENT",eMessageSent); //发送的命令有反馈
@@ -153,13 +153,28 @@ export class Camera extends EventTarget{
         const isDeviceConnected=this.hasReplied && this.status.net?true:false;
         return this.isServerConnected && isDeviceConnected
     }
-    //get isSyncStatus(){
-    //    return this.#isSyncStatus;
-    //    // return this.isDeviceConnected && this.#isSyncStatus;
-    //}
-    //set isSyncStatus(v){
-    //    this.#isSyncStatus=v;
-    //}
+    get isSyncStatus(){
+        return this.#isSyncStatus;
+        // return this.isDeviceConnected && this.#isSyncStatus;
+    }
+    set isSyncStatus(v){
+        this.#isSyncStatus=v;
+        if(this.#isSyncStatus){
+            this.remoteStatus();
+            this.timerStatus=setTimeout(()=>{
+                this.isSyncStatus=this.isSyncStatus;
+                // 计时，超时则认为离线
+                if(this.timerCheckConnection)clearTimeout(this.timerCheckConnection);
+                this.timerCheckConnection=setTimeout(()=>{
+                    // that.status=false;
+                    that.hasReplied=false;
+                },Math.floor(this.timeCheck/2));
+            },this.timeCheck);
+        }else{
+            if(this.timerStatus)clearTimeout(this.timerStatus)
+            if(this.timerCheckConnection)clearTimeout(this.timerCheckConnection);
+        }
+    }
     get hasReplied(){return this.#hasReplied}
     set hasReplied(v){
         // 服务器发送成功
@@ -181,32 +196,18 @@ export class Camera extends EventTarget{
     //获取设备状态
     remoteStatus(){
         let that=this;
-        if(this.isSyncStatus){
-            const data={
-                id:"web",
-                type:"command",
-                target:"camera",
-                time:Date.now(),
-                data:{
-                    command:"updateStatus",
-                    params:"",
-                    msg:"",
-                }
+        const data={
+            id:"view",
+            type:"command",
+            target:that.id || "*camera",
+            time:Date.now(),
+            data:{
+                command:"updateStatus",
+                params:"",
+                msg:"",
             }
-            this.send(data);
-            this.timerStatus=setTimeout(()=>{
-                this.remoteStatus();
-                // 计时，超时则认为离线
-                if(this.timerCheckConnection)clearTimeout(this.timerCheckConnection);
-                this.timerCheckConnection=setTimeout(()=>{
-                    // that.status=false;
-                    that.hasReplied=false;
-                },Math.floor(this.timeCheck/2));
-            },this.timeCheck);
-        }else{
-            if(this.timerStatus)clearTimeout(this.timerStatus)
-            if(this.timerCheckConnection)clearTimeout(this.timerCheckConnection);
         }
+        this.send(data);
     }
     //发送拍照命令
     remoteCapture(inStrCommand){
@@ -389,7 +390,6 @@ export class $Camera extends EventTarget{
         this.$.querySelector(".switchSync").addEventListener("change",(e)=>{
             that.#camera.isSyncStatus=e.target.checked;
             e.target.checked=that.#camera.isSyncStatus;
-            that.#camera.remoteStatus(e);
         });
         // 按钮动作
         this.$.$listBtn.forEach($bn=>{
@@ -430,96 +430,3 @@ export class $Camera extends EventTarget{
         })
     }
 }
-// module.exports = Camera;
-//export let camera={
-//    dispatchEvent:(params)=>(window.dispatchEvent(params)),
-//    ws:false,
-//    isSyncStatus:false,
-//    timeCheck:10000,
-//    timerStatus:false,
-//    timerCheckConnection:false,
-//    checkConnection:function(){
-//
-//    },
-//    __status:{
-//        net:{},
-//        pm:{},
-//        sim:{},
-//        misc:{},
-//        pmd:{
-//            battStatus:false,//电池是否在位
-//            battVolt:0,//电池电压mv
-//            battLevel:0,//电池电压百分比,int
-//            chargerStatus:false,//chargerStatus
-//            chargeState:2,//充电状态1:正在充电 2:充电结束
-//        },
-//    },
-//}
-//Object.defineProperties(camera,{
-//    status:{
-//        get:()=>(camera.__status),
-//        set:(v)=>{
-//            if(!v){
-//                v={
-//                    net:false,
-//                    // pm:false,
-//                    // sim:false,
-//                    // misc:false,
-//                }
-//                Object.assign(camera.__status,v);
-//            }else{
-//                Object.assign(camera.__status,v);                
-//            }
-//            if(camera.timerCheckConnection)clearTimeout(camera.timerCheckConnection);
-//            camera.dispatchEvent(new CustomEvent("CAMERA_REFRESH_STATUS",{detail:camera.status}));
-//        }
-//    },
-//    net:{
-//        get:()=>{
-//            return camera.status.net
-//        },
-//        set:(v)=>{
-//            if(!v)v={
-//                state:"LOST",
-//                mode:0,
-//                rssi:0,
-//            }
-//            Objet.assign(camera.status.net,data);
-//        }
-//    },
-//    pm:{
-//        get:()=>{
-//            return camera.status.pm
-//        },
-//        set:(v)=>{
-//            if(v)camera.status.pm=v;
-//            else Objet.assign(camera.status.pm,{
-//                isSleep:false
-//            });
-//        }
-//    },
-//    sim:{
-//        get:()=>{
-//            return camera.status.sim
-//        },
-//        set:(v)=>{
-//            camera.status.sim=v;
-//        }
-//    },
-//    misc:{
-//        get:()=>{
-//            return camera.status.misc
-//        },
-//        set:(v)=>{
-//            camera.status.misc=v;
-//        }
-//    },
-//    pmd:{
-//        get:()=>{
-//            return camera.status.pmd
-//        },
-//        set:(v)=>{
-//            Object.assign(camera.status.pmd,v);
-//        }
-//    },
-//})
