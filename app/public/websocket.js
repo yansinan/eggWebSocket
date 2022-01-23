@@ -49,14 +49,19 @@ export class WebSocketKeepAlive extends EventTarget{
     }
     retry(){
         const that=this;
+        that.resestTimer();
         that.timerRetry=setTimeout(()=>{
-            if(that.timerRetry)clearTimeout(that.timerRetry);
+            that.resestTimer();
             that.ws && that.ws.close && that.ws.close();
             // const tmpId=that.ws.cntId;
             that.ws=null;
             that.ws=that.#initWebSocket();
             // that.ws.cntId=tmpId+1;
         },5000)
+    }
+    resestTimer(){
+        if(this.timerRetry)clearTimeout(this.timerRetry);
+        this.timerRetry=false;
     }
     #initWebSocket(){
         let dispatcher=this;
@@ -66,21 +71,21 @@ export class WebSocketKeepAlive extends EventTarget{
         // Connection opened
         ws.addEventListener('open', function (e) {
             // 连接成功不再重试
-            if(dispatcher.timerRetry)clearTimeout(dispatcher.timerRetry);
+            dispatcher.resestTimer();
             dispatcher && dispatcher.dispatchEvent(new CustomEvent("WEBSOCKET_CONNECTED",{detail:e.currentTarget}));
             // ws.send('Hello Server! I m web');
-            console.log("ws opened");
+            console.log("ws opened",dispatcher.timerRetry);
         });
         ws.addEventListener('close', function (e) {
             ws.close();
             dispatcher && dispatcher.dispatchEvent(new CustomEvent("WEBSOCKET_CLOSED"));
             console.log("ws close，5秒重连",e);
-            if(!dispatcher.timerRetry)dispatcher.retry();
+            dispatcher.retry();
         });
         ws.addEventListener('error', function (e) {
             dispatcher && dispatcher.dispatchEvent(new CustomEvent("WEBSOCKET_ERROR"));
             console.log("ws error",e);
-            if(!dispatcher.timerRetry)dispatcher.retry();
+            dispatcher.retry();
         });
         // Listen for messages
         ws.addEventListener('message', function (e) {
