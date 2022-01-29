@@ -3,7 +3,7 @@
  * @Date: 2021-1-23 
  * @Description local 本地
  * @Last Modified by: dr
- * @Last Modified time: 2022-01-22 08:19:00
+ * @Last Modified time: 2022-01-29 10:43:34
  */
 const Controller = require('egg').Controller;
 const path = require('path')
@@ -158,6 +158,18 @@ class UserController extends Controller {
             };
         }
     
+    }
+    // mjpeg代理
+    async proxy(){
+        const ctx = this.ctx;
+        let urlMJPEG="http://mjpeg.sanford.io/count.mjpeg";//"http://192.168.1.159:8081/camera/start"//
+
+        const result = await ctx.curl(urlMJPEG, {
+            streaming: true, //
+        });
+        // result.res is stream
+        ctx.body = result.res;
+        ctx.set(result.headers); //要用headers,不是header
     }
 }
 
