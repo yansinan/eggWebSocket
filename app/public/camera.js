@@ -6,17 +6,21 @@ export class Camera extends EventTarget{
     
     static dictCameras={};
     // 通过初始化的设备信息，实例一个camera
-    static updateCamera(statusCamera){
-        if(!statusCamera || (!statusCamera.id && (!statusCamera.misc || !statusCamera.misc.imei)) )return false
-        const idCamera= (statusCamera.misc && statusCamera.misc.imei) || statusCamera.id ;
+    static updateCamera(idCamera,statusCamera){
+        if(!statusCamera || (!idCamera && !statusCamera.id && (!statusCamera.misc || !statusCamera.misc.imei)) ){
+            return false
+        }
+        idCamera= idCamera || (statusCamera.misc && statusCamera.misc.imei) || statusCamera.id ;
         // 检查是否新建
         
         if(!Camera.dictCameras[idCamera]){
             // 新实例，并触发事件
             Camera.dictCameras[idCamera] = Camera.dictCameras[idCamera] || new Camera(idCamera);
+            Camera.dictCameras[idCamera].status=statusCamera; //这里先更新，才会获取urlImgLatest
             Camera.dispatchEvent(new CustomEvent("CAMERA_CREATE",{detail:{camera:Camera.dictCameras[idCamera]}}))
+        }else{
+            Camera.dictCameras[idCamera].status=statusCamera;
         }
-        Camera.dictCameras[idCamera].status=statusCamera;
         Camera[idCamera]=Camera.dictCameras[idCamera];
         return Camera[idCamera];
     }
@@ -56,7 +60,7 @@ export class Camera extends EventTarget{
         Camera.addEventListener("UPDATE_STATUS",(e)=>{
             let resStatus=e.detail.data;
             const idCamera=e.detail.id;
-            const camera=Camera.updateCamera(resStatus);
+            const camera=Camera.updateCamera(idCamera,resStatus);
         })
         // 对消息分类后重新触发
         Camera.addEventListener("WEBSOCKET_MESSAGE",(e)=>{
@@ -89,6 +93,7 @@ export class Camera extends EventTarget{
     timerStatus=false;
     timerCheckConnection=false;
     __status={
+        urlImgLatest:false,
         net:{},
         pm:{},
         sim:{},
@@ -125,6 +130,7 @@ export class Camera extends EventTarget{
 
     }
     get ws(){return Camera.ws};
+    get urlImgLatest(){return this.status.urlImgLatest}
     get status(){return this.__status}
     set status(v){
         if(!v){
@@ -137,6 +143,7 @@ export class Camera extends EventTarget{
             Object.assign(this.__status,v);
         }else{
             // Object.assign(this.__status,v);
+            this.__status.urlImgLatest=this.__status.urlImgLatest || v.urlImgLatest;
             v.net && Object.assign(this.__status.net,v.net);
             v.pm && Object.assign(this.__status.pm,v.pm);
             v.sim && Object.assign(this.__status.sim,v.sim);
@@ -158,6 +165,7 @@ export class Camera extends EventTarget{
         // return this.isDeviceConnected && this.#isSyncStatus;
     }
     set isSyncStatus(v){
+        let that=this;
         this.#isSyncStatus=v;
         if(this.#isSyncStatus){
             this.remoteStatus();
@@ -379,9 +387,12 @@ export class $Camera extends EventTarget{
         })
         this.fetchListDomImages();
         // 默认图
-        this.$.$imgLatest.src="/static/upload/images/" + this.#camera.id + "/imgLatest.jpg"
+        this.$.$imgLatest.src=this.#camera.urlImgLatest || "/static/upload/images/" + this.#camera.id + "/imgLatest.jpg"
         this.$.$imgLatest.addEventListener("load",(e)=>{
             that.bsCarouse.to(0);
+        })
+        this.$.$imgLatest.addEventListener("error",(e)=>{
+            debugger
         })
     }
     initContrals(){
