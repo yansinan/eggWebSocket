@@ -102,32 +102,26 @@ class WSClientWrapper{
   constructor(inWebsocketClient,initRequest){
     let that=this;
     this.ws=inWebsocketClient;
+    const ws=this.ws;
+    ws.wrapper=this;
     // 标识区分客户端
     const query = url.parse(initRequest.url, true).query;
     console.log(`[SERVER] connection()`,query);
     this.id=query.id || shortid.generate;
     this.role=query.role || "view";
     
-    const ws=this.ws;
     Object.assign(inWebsocketClient,this);
-
-    //Object.defineProperties(ws,{
-    //  isAlive:{
-    //    get:()=>(ws.__isAlive),
-    //    set:(v)=>
-    //  }
-    //})
-    ws.isAlive=true;
+    this.isAlive=true;
     // 注册监听
     ws.on("close",(code,reason)=>(that.eClientClose(code,reason)))
     // ws.on('pong', ePong);
-    if(ws.role=="view"){
+    if(this.role=="view"){
       // ws.on('ping', ePingFromView);
       ws.on('message',(message,isBinary)=>(that.eViewMessage(message,isBinary)));
-    }else if(ws.role=="camera"){
+    }else if(this.role=="camera"){
       // initAliveCheck(ws);
       ws.on('ping', (buf)=>(that.ePingFromCamera(buf)));
-      ws.on('message',(message,isBinary)=>(that.eClientMessage(message,isBinary)));
+      ws.on('message',(message,isBinary)=>(that.eDeviceMessage(message,isBinary)));
       ws.on('pong', (buf)=>(that.ePongFromCamera(buf)));
     }else debugger;
   }
@@ -137,11 +131,12 @@ class WSClientWrapper{
   set isAlive(v){
     const ws=this.ws;
     if(this.timerPongTimeout)clearTimeout(this.timerPongTimeout);
-    if(!v){ //之前是活跃的，设置为false为了检查是否活跃
+    if(!v){ //之前是活跃的，设置为false为了检查是否活跃 
+      if(this.role=="view")debugger
       this.timerPongTimeout= setTimeout(()=>{
         if(this.isAlive === false){
-            console.log("[Server] checkAlive timeout kill",this.id);
-            return ws.terminate();        
+            console.log("[Server] checkAlive timeout kill",this.role,this.id);
+            return ws.terminate();
         }
       },6000)
     }
@@ -216,14 +211,14 @@ class WSClientWrapper{
         const isOnline=(wsCamera.readyState === WebSocket.OPEN);
         const isTarget=data.target && (data.target=="*" || data.target=="camera" || data.target==wsCamera.id)
         if (isOnline && isTarget){
-          wsWrapper.checkAlive(wsCamera);//查是否在线，无pong的，6秒后销毁
+          wsCamera.wrapper && wsCamera.wrapper.checkAlive();//查是否在线，无pong的，6秒后销毁
           wsCamera.send(message, { binary: isBinary ,fin:true},(e)=>{
             // 通知发送源收到信息
             let dataReply=Object.assign({},data,{
               id:wsCamera.id,
               type:"event",
               event:"WEBSOCKET_SERVER_SENT",
-              target:ws.id,
+              target:ws.wrapper.id,
             })
             dataReply.data.msg=((dataReply.data.msg!=""?dataReply.data.msg:false) || dataReply.data.command.split("camera")[1] || dataReply.data.command)+"指令收到";
             ws.send(JSON.stringify(dataReply));
@@ -237,7 +232,7 @@ class WSClientWrapper{
       console.log(`[SERVER] Received from view:${message}`)           
       
     }
-    eClientMessage(message,isBinary){
+    eDeviceMessage(message,isBinary){
       const {wss,app,ws}=this;
       let wsWrapper=this;
       wsWrapper.isAlive=true;
@@ -263,7 +258,7 @@ class WSClientWrapper{
           // 同时保存本地分类文件夹里一份，软连接imgLatest.jpg
           const dirUpload=path.join(process.cwd(),'/app/public/upload');
           let strDateTime=dataBuffer.time || moment(new Date()).format("YYYY-MM-DD_hh:mm:ss");
-          const id=ws.id;
+          const id=ws.wrapper.id;
           const date=strDateTime.split("_")[0];
           // const time=strDateTime.split("_")[1];
           const pathClassifyFile=path.join(dirUpload,"/images/",id,date,strDateTime+".jpg");
@@ -276,31 +271,27 @@ class WSClientWrapper{
           //fs.writeFileSync(path.join(dirUpload,"/images/",id,date,strDateTime+"_str.jpg"),strImage);
           //fs.writeFileSync(path.join(dirUpload,"/images/",id,date,strDateTime+"_buf.jpg"),bufImage);
           console.log("classifyPhoto.eClientMessage.app:分类文件夹:",folder,pathClassifyFile);
-          let pathLatestFile=path.join(dirUpload,"/images/",ws.id,"/imgLatest.jpg")
+          let pathLatestFile=path.join(dirUpload,"/images/",ws.wrapper.id,"/imgLatest.jpg")
           if (fs.existsSync(pathLatestFile)) fs.unlinkSync(pathLatestFile);
           fs.symlinkSync(pathClassifyFile,pathLatestFile);
           console.log("classifyPhoto.eClientMessage.app:写入id文件夹:软链接",pathLatestFile);
 
         }else{
           message.isBinary=isBinary;
-          if(ws.role!="camera"){
-            wsWrapper.eViewMessage(message,isBinary);
-          }else if(ws.role=="camera"){
-            let {dataSent,listViewsSent}=wsWrapper.broadcastToViews(message);
-            console.log(`[SERVER] Received from Camera:${dataSent}`)
-          }     
+          if(ws.wrapper.role=="camera"){
+            // 调整数据,message is Buff
+            let inData=JSON.parse(message);
+            inData.data=inData.data || {};
+            if(inData.urlImgLatest)inData.data.urlImgLatest="/static/mjpeg?url="+inData.urlImgLatest;
+            else inData.data.urlImgLatest="/static/upload/images/" + wsWrapper.id + "/imgLatest.jpg"
+            let {dataSent,listViewsSent}=wsWrapper.broadcastToViews(inData);
+            console.log(`[SERVER] Received from Camera:${dataSent},to Views:[${listViewsSent.map(v=>(v.id)).join(",")}]`)
+          }else{debugger;}
         }
-
       }catch(e){
         // 不是JSON
         debugger
       }
-      //ws.send(`ECHO:${message}` ,(err)=>{
-      //    if(err){
-      //        console.log(`[SERVER] error:${err}`);
-      //    }
-      //})
-
     }
     //单次确认是否存活;
     checkAlive(){
@@ -308,26 +299,26 @@ class WSClientWrapper{
     }
     //// 自循环保活
     //initAliveCheck(ws){
-    //  ws.timerCheckAlive = setInterval(()=>{
-    //    if (ws.isAlive === false) {
-    //      if(ws.timerCheckAlive)clearInterval(ws.timerCheckAlive);
-    //      return ws.terminate();
+    //  ws.wrapper.timerCheckAlive = setInterval(()=>{
+    //    if (ws.wrapper.isAlive === false) {
+    //      if(ws.wrapper.timerCheckAlive)clearInterval(ws.wrapper.timerCheckAlive);
+    //      return ws.wrapper.terminate();
     //    }
-    //    ws.isAlive = false;
-    //    ws.ping();
+    //    ws.wrapper.isAlive = false;
+    //    ws.wrapper.ping();
     //  }, 10000);
     //}
     ePingFromCamera(buf){ 
       const {wss,app,ws}=this;
       let wsWrapper=this;
-      ws.isAlive = true;
+      ws.wrapper.isAlive = true;
       let {dataSent,listViewsSent}=wsWrapper.broadcastToViews(buf,"ping","PING");
       console.log(`[SERVER] ePing:`,dataSent,listViewsSent.length)
     }    
     ePongFromCamera(buf){       
       const {wss,app,ws}=this;
       let wsWrapper=this;
-      ws.isAlive = true;
+      ws.wrapper.isAlive = true;
       let {dataSent,listViewsSent}=wsWrapper.broadcastToViews(buf,"pong","PONG");
       console.log(`[SERVER] ePong:`,dataSent,listViewsSent.length)
     }
@@ -352,7 +343,7 @@ class WSClientWrapper{
     eClientClose(code,reason){
       const {wss,app,ws}=this;
       let wsWrapper=this;
-      let isDevice=ws.role && (ws.role=="camera" || ws.role=="device")
+      let isDevice=ws.wrapper.role && (ws.wrapper.role=="camera" || ws.wrapper.role=="device")
       if(isDevice){
         const dataToSend={
           id:"server",
@@ -360,8 +351,8 @@ class WSClientWrapper{
           data:{
             code,
             target:{
-              id:ws.id,
-              role:ws.role,
+              id:ws.wrapper.id,
+              role:ws.wrapper.role,
             },
             msg:reason,
           }
@@ -370,7 +361,7 @@ class WSClientWrapper{
         wsWrapper.broadcastToViews(dataToSend);
       }
       //停止测活计时器
-      if(ws.timerCheckAlive)clearInterval(ws.timerCheckAlive);
+      if(ws.wrapper.timerCheckAlive)clearInterval(ws.wrapper.timerCheckAlive);
     }
 }
 
